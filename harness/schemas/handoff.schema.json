@@ -1,0 +1,14 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "harness.handoff/v1",
+  "type": "object",
+  "required": ["schema", "runId", "taskId", "attempt", "intent", "hash"],
+  "properties": {
+    "schema": { "const": "harness.handoff/v1" },
+    "runId": { "type": "string" },
+    "taskId": { "type": "string" },
+    "attempt": { "type": "integer" },
+    "intent": { "type": "string" },
+    "hash": { "type": "string" }
+  }
+}

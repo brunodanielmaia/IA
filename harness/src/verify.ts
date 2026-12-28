@@ -13,16 +13,45 @@ export async function runVerification(options: {
   timeoutMs: number;
   changes: ChangeSet;
   feedback: string;
-}): Promise<{ ok: boolean; records: VerificationRecord[]; feedback: string }> {
+}): Promise<{ ok: boolean; records: VerificationRecord[]; feedback: string; flaky: boolean; environmentError: boolean }> {
   const gates = options.task.verify ?? [];
   const records: VerificationRecord[] = [];
   const failures: string[] = [];
+  let flaky = false;
+  let environmentError = false;
 
   for (const gate of gates) {
     const started = Date.now();
-    const record = await runGate(gate, options);
+    let record = await runGate(gate, options);
+    const reruns = gate.flakeReruns ?? 0;
+    const policy = gate.flakePolicy ?? "rerun_gate_only";
+    if (!record.ok && reruns > 0 && (gate.type === "command" || gate.type === "reviewer")) {
+      let passed = false;
+      for (let i = 0; i < reruns; i += 1) {
+        const again = await runGate(gate, options);
+        if (again.ok) {
+          passed = true;
+          record = {
+            ...again,
+            flaky: true,
+            flakeReruns: i + 1,
+            ok: policy === "pass_if_any" || policy === "rerun_gate_only",
+            detail: `flaky gate passed on rerun ${i + 1}`,
+          };
+          flaky = true;
+          break;
+        }
+      }
+      if (!passed) {
+        record = { ...record, flaky: true, flakeReruns: reruns };
+        flaky = true;
+      }
+    }
     record.durationMs = Date.now() - started;
     records.push(record);
+    if (record.exitCode === 127 || /not found|ENOENT/i.test(record.detail)) {
+      environmentError = true;
+    }
     if (!record.ok) {
       failures.push(`${gate.type}: ${record.detail}`);
     }
@@ -32,6 +61,8 @@ export async function runVerification(options: {
     ok: failures.length === 0,
     records,
     feedback: failures.join("\n"),
+    flaky,
+    environmentError,
   };
 }
 
@@ -65,6 +96,7 @@ async function runGate(
       ok: result.exitCode === 0,
       detail: result.exitCode === 0 ? "command passed" : (result.stderr || result.stdout || `exit ${result.exitCode}`).trim(),
       durationMs: 0,
+      exitCode: result.exitCode,
     };
   }
 
@@ -122,6 +154,7 @@ async function runGate(
       ok: result.exitCode === 0,
       detail: result.exitCode === 0 ? "reviewer passed" : (result.stderr || result.stdout || "reviewer failed").trim(),
       durationMs: 0,
+      exitCode: result.exitCode,
     };
   }
 
@@ -142,5 +175,6 @@ async function runGate(
     ok: result.ok,
     detail: result.ok ? "reviewer passed" : (result.stderr || result.stdout || "reviewer failed").trim(),
     durationMs: 0,
+    exitCode: result.exitCode,
   };
 }

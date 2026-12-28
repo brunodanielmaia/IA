@@ -89,6 +89,15 @@ export function validateManifest(input: unknown, source = "manifest"): WorkflowM
     if (input.workspace.baseRef !== undefined) {
       manifest.workspace.baseRef = expectString(input.workspace.baseRef, `${source}.workspace.baseRef`);
     }
+    if (input.workspace.keepResultBranch !== undefined) {
+      manifest.workspace.keepResultBranch = Boolean(input.workspace.keepResultBranch);
+    }
+    if (input.workspace.resultBranchName !== undefined) {
+      manifest.workspace.resultBranchName = expectString(input.workspace.resultBranchName, `${source}.workspace.resultBranchName`);
+    }
+  }
+  if (typeof input.goal === "string") {
+    manifest.goal = input.goal;
   }
   if (input.adapter !== undefined) {
     manifest.adapter = validateAdapter(input.adapter, `${source}.adapter`);
@@ -122,6 +131,7 @@ export function validateManifest(input: unknown, source = "manifest"): WorkflowM
       );
     }
   }
+  copyV2Fields(input, manifest);
   return manifest;
 }
 
@@ -156,6 +166,24 @@ function validateTask(input: unknown, source: string): TaskSpec {
       throw new HarnessError("MANIFEST", `${source}.verify must be an array`);
     }
     task.verify = input.verify.map((gate, index) => validateGate(gate, `${source}.verify[${index}]`));
+  }
+  if (input.resolver !== undefined) task.resolver = validateAdapter(input.resolver, `${source}.resolver`);
+  if (input.handoffNotes !== undefined) {
+    if (!Array.isArray(input.handoffNotes) || input.handoffNotes.some((item) => typeof item !== "string")) {
+      throw new HarnessError("MANIFEST", `${source}.handoffNotes must be an array of strings`);
+    }
+    task.handoffNotes = input.handoffNotes as string[];
+  }
+  if (input.costUnits !== undefined) task.costUnits = expectPositiveInt(input.costUnits, `${source}.costUnits`);
+  if (input.checkpoint !== undefined) {
+    const mode = expectString(input.checkpoint, `${source}.checkpoint`);
+    if (mode !== "on_attempt_end" && mode !== "interval") {
+      throw new HarnessError("MANIFEST", `${source}.checkpoint must be on_attempt_end or interval`);
+    }
+    task.checkpoint = mode;
+  }
+  if (input.checkpointIntervalMs !== undefined) {
+    task.checkpointIntervalMs = expectPositiveInt(input.checkpointIntervalMs, `${source}.checkpointIntervalMs`);
   }
   return task;
 }
@@ -237,6 +265,14 @@ function validateGate(input: unknown, source: string): VerifyGate {
   if (input.adapter !== undefined) {
     gate.adapter = validateAdapter(input.adapter, `${source}.adapter`);
   }
+  if (input.flakeReruns !== undefined) gate.flakeReruns = expectNonNegativeInt(input.flakeReruns, `${source}.flakeReruns`);
+  if (input.flakePolicy !== undefined) {
+    const policy = expectString(input.flakePolicy, `${source}.flakePolicy`);
+    if (policy !== "fail" && policy !== "pass_if_any" && policy !== "rerun_gate_only") {
+      throw new HarnessError("MANIFEST", `${source}.flakePolicy is invalid`);
+    }
+    gate.flakePolicy = policy;
+  }
   if (type === "command" && !gate.command) {
     throw new HarnessError("MANIFEST", `${source}.command is required`);
   }
@@ -304,6 +340,65 @@ function detectCycle(tasks: TaskSpec[]): void {
 
   for (const task of tasks) {
     visit(task.id, []);
+  }
+}
+
+function copyV2Fields(input: Record<string, unknown>, manifest: WorkflowManifest): void {
+  if (isRecord(input.defaults)) {
+    manifest.defaults ??= {};
+    if (input.defaults.checkpoint === "on_attempt_end" || input.defaults.checkpoint === "interval") {
+      manifest.defaults.checkpoint = input.defaults.checkpoint;
+    }
+    if (typeof input.defaults.checkpointIntervalMs === "number") {
+      manifest.defaults.checkpointIntervalMs = input.defaults.checkpointIntervalMs;
+    }
+  }
+  if (isRecord(input.governance) && isRecord(input.governance.approval)) {
+    manifest.governance ??= {};
+    manifest.governance.approval = {
+      ttlMs: typeof input.governance.approval.ttlMs === "number" ? input.governance.approval.ttlMs : undefined,
+      bindToDiff: input.governance.approval.bindToDiff !== false,
+      requireNote: Boolean(input.governance.approval.requireNote),
+    };
+  }
+  if (isRecord(input.handoff)) {
+    manifest.handoff = { enabled: input.handoff.enabled !== false };
+  }
+  if (isRecord(input.integration)) {
+    manifest.integration = {};
+    if (input.integration.onConflict === "fail" || input.integration.onConflict === "escalate" || input.integration.onConflict === "resolve_then_escalate") {
+      manifest.integration.onConflict = input.integration.onConflict;
+    }
+    if (typeof input.integration.maxResolutionAttempts === "number") {
+      manifest.integration.maxResolutionAttempts = input.integration.maxResolutionAttempts;
+    }
+    if (Array.isArray(input.integration.verifyAfterMerge)) {
+      manifest.integration.verifyAfterMerge = input.integration.verifyAfterMerge.map((gate, index) =>
+        validateGate(gate, `manifest.integration.verifyAfterMerge[${index}]`),
+      );
+    }
+  }
+  if (isRecord(input.budget)) {
+    manifest.budget = {
+      maxWallClockMs: typeof input.budget.maxWallClockMs === "number" ? input.budget.maxWallClockMs : undefined,
+      maxAttemptsTotal: typeof input.budget.maxAttemptsTotal === "number" ? input.budget.maxAttemptsTotal : undefined,
+      maxAttemptsPerTask: typeof input.budget.maxAttemptsPerTask === "number" ? input.budget.maxAttemptsPerTask : undefined,
+      maxCostUnits: typeof input.budget.maxCostUnits === "number" ? input.budget.maxCostUnits : undefined,
+      onExhausted: input.budget.onExhausted === "fail" ? "fail" : "pause",
+    };
+  }
+  if (isRecord(input.stall)) {
+    manifest.stall = {
+      sameDiffRepeats: typeof input.stall.sameDiffRepeats === "number" ? input.stall.sameDiffRepeats : undefined,
+      sameFailureRepeats: typeof input.stall.sameFailureRepeats === "number" ? input.stall.sameFailureRepeats : undefined,
+      action: input.stall.action === "fail" ? "fail" : "stop_retrying",
+    };
+  }
+  if (isRecord(input.lease)) {
+    manifest.lease = {
+      ttlMs: typeof input.lease.ttlMs === "number" ? input.lease.ttlMs : undefined,
+      heartbeatMs: typeof input.lease.heartbeatMs === "number" ? input.lease.heartbeatMs : undefined,
+    };
   }
 }
 

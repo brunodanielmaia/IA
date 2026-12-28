@@ -1,6 +1,6 @@
 {
   "name": "@brunodanielmaia/harness",
-  "version": "0.1.0",
+  "version": "0.2.0",
   "description": "Open-source multi-agent harness: DAG coordination, Git worktree isolation, verification gates, checkpoints, and human governance.",
   "license": "MIT",
   "type": "module",

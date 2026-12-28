@@ -20,7 +20,7 @@ export function blockedByFailure(
 ): string[] {
   const failed = new Set(
     Object.values(states)
-      .filter((state) => state.status === "failed" || state.status === "denied")
+      .filter((state) => state.status === "failed" || state.status === "denied" || state.status === "stalled" || state.status === "rejected" || state.status === "skipped")
       .map((state) => state.id),
   );
   if (failed.size === 0) {

@@ -1,50 +1,69 @@
 # Harness
 
-Open-source multi-agent harness for long-running software work. It coordinates a DAG of tasks, isolates each task in a Git worktree, verifies the result before accepting it, checkpoints state to disk, and keeps a human in the loop when policy requires it.
+Harness open source para trabalho longo com vários agentes. Ele coordena um DAG de tarefas, isola cada tarefa em um worktree Git, verifica o resultado antes de aceitar, grava estado em disco e mantém uma pessoa no circuito quando a política exige.
 
-The default demo uses a deterministic local adapter. No API key is required.
+Gerar ficou barato. Coordenar, isolar, verificar e governar em produção é o gargalo. Em tarefa longa, a confiabilidade depende do harness em volta do modelo, não só do modelo.
 
-## Design principles
+O demo padrão usa um adaptador local determinístico. Não precisa de chave de API.
 
-- Generate less, coordinate more. The expensive part is scheduling, isolation, verification, and resume.
-- A task is not done when the agent stops talking. It is done when the gates pass.
-- Parallel agents must not share a working tree.
-- Long runs fail in the middle. State lives on disk so `resume` continues from the last checkpoint.
-- Sensitive paths and publish steps stay under explicit policy: `allow`, `require_approval`, or `deny`.
+## Princípios
 
-## Architecture
+- A tarefa só termina quando os gates passam.
+- Agentes paralelos não compartilham a mesma árvore de trabalho.
+- Execução longa falha no meio. O journal e o checkpoint permitem retomar sem perder o que já foi aceito.
+- O resultado integrado permanece em um branch. O harness não faz merge automático no branch em uso.
+- Caminho sensível e publicação ficam sob política explícita: `allow`, `require_approval` ou `deny`.
+- Aprovação humana vale para o diff revisado, com prazo e possibilidade de recusa.
+
+## Arquitetura
 
 ```mermaid
 flowchart TD
-  CLI[CLI: run / status / resume / approve / verify / report]
-  Manifest[Workflow manifest JSON or YAML]
-  Coord[DAG coordinator]
-  Store[State store and JSONL audit log]
-  WS[Workspace adapter]
-  WT[Git worktrees]
-  Agent[Agent adapter: mock / shell / CLI]
-  Gates[Verification gates]
-  Policy[Governance policy]
-  Report[Run summary and diffs]
+  CLI[CLI]
+  Manifest[Manifesto JSON ou YAML]
+  Preflight[Preflight e lint de política]
+  Coord[Coordenador DAG]
+  Lease[Lease da execução]
+  Journal[Journal com hash encadeado]
+  WS[Worktrees Git]
+  Agent[Adaptador mock, shell ou CLI]
+  Gates[Gates de verificação]
+  Policy[Governança e aprovação]
+  Result[Branch de resultado]
 
   CLI --> Manifest
-  Manifest --> Coord
-  Coord --> Store
+  Manifest --> Preflight
+  Preflight --> Coord
+  Coord --> Lease
+  Coord --> Journal
   Coord --> WS
-  WS --> WT
   Coord --> Agent
-  Agent --> WT
+  Agent --> WS
   Coord --> Gates
   Gates --> Policy
-  Policy --> Store
-  Store --> Report
+  Policy --> Result
+  Journal --> Result
 ```
 
-The coordinator loads the manifest, computes the ready set, and starts up to `concurrency` tasks. Each task gets its own worktree branched from the integration branch. After the adapter returns, verification gates run in that worktree. Governance inspects operations and changed paths. Accepted work is merged into the integration branch so downstream tasks see it. Every transition is written to `state.json` and `audit.jsonl`.
+O coordenador calcula o conjunto pronto e dispara até `concurrency` tarefas. Cada tarefa recebe um worktree próprio a partir do branch de integração. Depois do adaptador, os gates rodam nesse worktree. A governança inspeciona operações e caminhos. O trabalho aceito entra no branch de integração para as tarefas seguintes. Cada transição vai para `audit.jsonl` com `prevHash` e `hash`. `state.json` é um snapshot atômico que pode ser reconstruído pelo journal.
+
+## v2
+
+A v2 cobre sete problemas de harness longo:
+
+1. Branch de resultado durável, journal, lease e salvamento de trabalho interrompido.
+2. Handoff estruturado e ledger de progresso, para a próxima tentativa ver o que já foi feito.
+3. Integração transacional, com quarentena de conflito e resolução.
+4. Orçamento, detecção de estagnação e extensão explícita de limite.
+5. Diagnóstico da falha, gate instável e preflight de prontidão.
+6. Aprovação ligada ao diff, com prazo, revogação e recusa.
+7. Auditoria à prova de alteração, lint de política e `audit verify`.
+
+O mapa por camada ETCLOVG está em [docs/etclovg-map.md](docs/etclovg-map.md).
 
 ## Quickstart
 
-Requires Node.js 20+ and Git.
+Precisa de Node.js 20+ e Git.
 
 ```bash
 cd harness
@@ -53,9 +72,7 @@ npm test
 npm run demo
 ```
 
-`npm run demo` creates a temporary Git repository, runs `examples/quickstart/workflow.json`, and prints the run summary. The workflow writes a library and docs in parallel, then tests, then an independent review.
-
-Manual run:
+`npm run demo` roda o quickstart e, em seguida, os cenários da v2: queda e retomada, retry com handoff, conflito paralelo, estagnação, diagnóstico, publicação governada e verificação da cadeia de auditoria.
 
 ```bash
 npm run build
@@ -68,97 +85,74 @@ node dist/src/cli.js demo
 ```text
 harness run <manifest> [--repo <path>] [--state-dir <path>] [--run-id <id>]
 harness status --run-id <id> [--state-dir <path>]
-harness resume --run-id <id> [--state-dir <path>]
-harness approve --run-id <id> [--task <id>] [--by <name>] [--note <text>]
-harness verify --run-id <id> [--task <id>]
-harness report --run-id <id>
-harness demo
+harness resume --run-id <id> [--accept-manifest-change]
+harness approve --run-id <id> [--task <id>] [--by <name>] [--note <text>] [--diff-hash <hash>]
+harness reject --run-id <id> --task <id> --reason <text> [--retry]
+harness revoke --run-id <id> --task <id>
+harness result --run-id <id>
+harness handoff --run-id <id> --task <id>
+harness ledger --run-id <id>
+harness conflicts --run-id <id>
+harness resolve --run-id <id> --task <id> [--by <name>] [--abort]
+harness budget --run-id <id>
+harness budget extend --run-id <id> [--attempts n] [--cost n] [--wall-clock-ms n] --by <name>
+harness diagnose --run-id <id> [--json]
+harness preflight <manifest>
+harness audit verify --run-id <id>
+harness policy lint <manifest>
+harness demo [--scenario <name>|all]
 ```
 
-A paused run keeps its worktrees. Approve the waiting task, then resume:
+Uma execução pausada guarda o worktree da tarefa. Aprove, depois retome:
 
 ```bash
-node dist/src/cli.js approve --run-id <id> --state-dir <repo>/.harness --by you
+node dist/src/cli.js approve --run-id <id> --state-dir <repo>/.harness --by voce --diff-hash <hash>
 node dist/src/cli.js resume --run-id <id> --state-dir <repo>/.harness
 ```
 
-See `examples/governed/workflow.json` for a publish step that waits for approval.
+## Manifesto
 
-## Workflow manifest
+O manifesto é JSON ou YAML. Campos novos da v2 são opcionais. Um manifesto da v1 continua válido.
 
-Manifests are JSON or YAML. A task declares dependencies, timeout, retry budget, adapter, verification gates, and optional operations such as `publish` or `merge`.
+Gates de verificação:
 
-```json
-{
-  "name": "quickstart",
-  "concurrency": 2,
-  "workspace": { "mode": "worktree", "baseRef": "HEAD" },
-  "defaults": { "timeoutMs": 15000, "retries": 1 },
-  "governance": {
-    "default": "allow",
-    "rules": [
-      { "id": "deny-secrets", "action": "deny", "paths": ["**/.env"] },
-      { "id": "publish-needs-human", "action": "require_approval", "operations": ["publish"] }
-    ]
-  },
-  "tasks": [
-    {
-      "id": "write-lib",
-      "adapter": { "type": "mock", "actions": [{ "write": "src/sum.js", "content": "export const n = 1;\n" }] },
-      "verify": [{ "type": "files", "required": ["src/sum.js"] }]
-    }
-  ]
-}
-```
+- `command`: comando que precisa sair com código 0
+- `files`: caminhos obrigatórios e proibidos
+- `diff`: globs proibidos e `maxFiles`
+- `reviewer`: comando ou adaptador independente
 
-Verification gate types:
+`flakeReruns` repete um gate no mesmo worktree. Falha de ambiente, como executável ausente, aparece no preflight antes de qualquer agente rodar.
 
-- `command`: shell command that must exit 0
-- `files`: required and forbidden paths
-- `diff`: forbidden globs and optional `maxFiles`
-- `reviewer`: independent command or adapter that must pass
+## Adaptadores
 
-## Adapters
-
-The adapter interface is small: receive a workspace path, prompt, attempt number, and timeout; return exit status and logs.
-
-| Adapter | Use |
+| Adaptador | Uso |
 |---|---|
-| `mock` | Deterministic local actions for demos and tests |
-| `shell` | Any command. The process gets `HARNESS_WORKSPACE`, `HARNESS_PROMPT`, `HARNESS_ATTEMPT`, and `HARNESS_FEEDBACK` |
-| `cli` | Thin wrappers for Claude Code (`claude`), Codex CLI (`codex`), Grok (`grok`), Cursor (`cursor`), or a custom command |
+| `mock` | Ações locais determinísticas para demo e teste |
+| `shell` | Qualquer comando. O processo recebe `HARNESS_WORKSPACE`, `HARNESS_HANDOFF`, `HARNESS_LEDGER` e `HARNESS_FEEDBACK` |
+| `cli` | Encaminha para Claude Code, Codex CLI, Grok, Cursor ou um comando próprio |
 
-Shell example: `examples/adapters/shell-agent.json`.
+## Disco e resultado
 
-CLI wiring example: `examples/adapters/cli-agents.json`. Replace the built-in command with the binary installed on the machine. The harness does not bundle those agents.
+Artefatos ficam em `.harness/runs/<run-id>/`:
 
-Custom CLI:
+- `state.json`: snapshot atômico
+- `audit.jsonl`: journal com hash encadeado
+- `audit.head`: cabeça da cadeia
+- `lease.json`: dono atual da execução
+- `ledger.json` e `ledger.md`: o que já foi aceito
+- `approvals/`, `conflicts/`, `patches/`, `diagnosis.json`, `budget.json`
 
-```json
-{
-  "type": "cli",
-  "cli": "custom",
-  "command": "my-agent --cwd \"$HARNESS_WORKSPACE\" --prompt \"$HARNESS_PROMPT\""
-}
+O branch de resultado padrão é `harness/<run-id>/integration`. Para inspecionar:
+
+```bash
+git log harness/<run-id>/integration
+git diff HEAD..harness/<run-id>/integration
 ```
 
-## Isolation, checkpoints, and governance
-
-`workspace.mode = worktree` creates a real Git worktree per task (`git worktree add`) and removes it after the task is accepted or denied. Directory mode exists for non-Git folders, but worktrees are the default for parallel code changes.
-
-Run artifacts live under `.harness/runs/<run-id>/`:
-
-- `state.json`: task statuses, attempts, timestamps, approvals
-- `audit.jsonl`: structured event log
-- `patches/`: unified diffs per task
-- `report.md` and `report.json`: summary
-
-If verification fails, the coordinator stores the gate output as feedback, retries within budget, and only then marks the task `failed`. If a rule returns `require_approval`, the run status becomes `paused` until `approve` and `resume`. If a rule returns `deny`, the task is denied and the change is not integrated.
-
-## Tests
+## Testes
 
 ```bash
 npm test
 ```
 
-The suite covers DAG scheduling, parallel execution, real Git worktree isolation, checkpoint and resume, verification retry, governance deny and approval, manifest loading, CLI help, and the quickstart demo.
+A suíte cobre o DAG, paralelismo, worktree real, retomada, retry de verificação, governança, branch de resultado, SIGKILL com salvamento, reconstrução de estado, lease, drift de manifesto, handoff, conflito, orçamento, diagnóstico, aprovação ligada ao diff e cadeia de auditoria.

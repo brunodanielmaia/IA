@@ -10,11 +10,11 @@ Este repositório tem dois pilares.
 
 Harness open source para orquestrar vários agentes em um fluxo de trabalho real.
 
-O coordenador lê um manifesto com tarefas e dependências, agenda o que já pode rodar em paralelo, executa cada tarefa em um worktree Git isolado, grava checkpoint em disco e só marca a tarefa como concluída depois dos gates de verificação. Políticas de governança podem liberar, bloquear ou exigir aprovação humana. Uma execução longa pode pausar e retomar do ponto exato, sem refazer o que já passou.
+O coordenador lê um manifesto com tarefas e dependências, agenda o que já pode rodar em paralelo, executa cada tarefa em um worktree Git isolado e só marca a tarefa como concluída depois dos gates de verificação. A versão 2 guarda o resultado em um branch entregável, sobrevive a queda do processo, retoma trabalho interrompido, resolve conflito de integração, controla orçamento, diagnostica a causa da falha, amarra a aprovação ao diff revisado e mantém uma trilha de auditoria com hash encadeado.
 
 O adaptador local determinístico permite rodar o demo e os testes sem chave de API. Adaptadores de linha de comando ligam o mesmo fluxo a agentes reais.
 
-Comece por [harness/README.md](harness/README.md).
+Comece por [harness/README.md](harness/README.md). O mapa das camadas está em [harness/docs/etclovg-map.md](harness/docs/etclovg-map.md).
 
 ```bash
 git clone https://github.com/brunodanielmaia/IA.git

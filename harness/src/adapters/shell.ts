@@ -88,6 +88,10 @@ function buildEnv(context: AdapterContext): NodeJS.ProcessEnv {
     HARNESS_WORKSPACE: context.workspacePath,
     HARNESS_PROMPT: context.prompt,
     HARNESS_FEEDBACK: context.feedback,
+    HARNESS_HANDOFF: context.handoffPath ?? "",
+    HARNESS_HANDOFF_MD: context.handoffMarkdownPath ?? "",
+    HARNESS_LEDGER: context.ledgerPath ?? "",
+    HARNESS_USAGE_FILE: context.usageFile ?? "",
   };
 }
 
