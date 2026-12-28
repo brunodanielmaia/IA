@@ -1,21 +1,18 @@
 # Skills
 
-Skills de IA para usar com agentes (Claude Code, Claude.ai e outros compatíveis com o formato `SKILL.md`).
+Skills para agentes que trabalham em fluxo de produção. O foco é rigor: entender o pedido, executar com método, verificar o resultado e deixar evidência do que foi feito.
 
-Cada skill fica em sua própria pasta, com um `SKILL.md` que diz quando e como usá-la. O agente lê o campo `description` e carrega a skill sozinho quando ela é útil.
+Cada skill fica em sua própria pasta, com um `SKILL.md`. O agente lê o campo `description` e carrega a skill quando a tarefa pede.
 
 ## Skills disponíveis
 
 | Skill | Para que serve |
 |---|---|
-| [engenheiro-de-prompts](engenheiro-de-prompts/SKILL.md) | Melhora e cria prompts e system prompts claros e testáveis |
-| [prompt-para-imagem](prompt-para-imagem/SKILL.md) | Cria prompts detalhados para GPT Image, Midjourney, Gemini, Flux e outros |
-| [revisor-de-codigo](revisor-de-codigo/SKILL.md) | Code review focado em bugs reais e segurança, com veredito e correções |
-| [depuracao-sistematica](depuracao-sistematica/SKILL.md) | Encontra a causa raiz de bugs com método, sem tentativa e erro |
-| [commits-e-pull-requests](commits-e-pull-requests/SKILL.md) | Mensagens de commit (Conventional Commits) e descrições de PR |
-| [ata-de-reuniao](ata-de-reuniao/SKILL.md) | Transforma transcrições em ata com decisões, tarefas e prazos |
-| [pesquisa-com-fontes](pesquisa-com-fontes/SKILL.md) | Pesquisa na web com checagem cruzada e citações |
-| [conteudo-para-redes-sociais](conteudo-para-redes-sociais/SKILL.md) | Posts, carrosséis, roteiros de vídeo curto e legendas |
+| [revisor-de-codigo](revisor-de-codigo/SKILL.md) | Revisa código ou diff atrás de bugs reais, falhas de segurança e lacunas de teste, com cenário concreto para cada achado |
+| [depuracao-sistematica](depuracao-sistematica/SKILL.md) | Encontra a causa raiz com reprodução, hipótese e teste, e só então corrige |
+| [commits-e-pull-requests](commits-e-pull-requests/SKILL.md) | Escreve commits e descrições de PR a partir do diff, com escopo, motivo e como verificar |
+| [pesquisa-com-fontes](pesquisa-com-fontes/SKILL.md) | Pesquisa com fontes primárias, checagem cruzada e citação, separando fato, estimativa e opinião |
+| [ata-de-reuniao](ata-de-reuniao/SKILL.md) | Transforma transcrição em ata com decisão, tarefa, responsável, prazo e pendência |
 
 ## Como instalar
 
@@ -29,7 +26,11 @@ cp -r IA/skills/revisor-de-codigo ~/.claude/skills/
 ```
 
 **Claude.ai**
-Compacte a pasta da skill em `.zip` e envie em *Configurações → Capacidades → Skills*.
+Compacte a pasta da skill em `.zip` e envie em Configurações, Capacidades, Skills.
 
 **Outros assistentes**
 Copie o conteúdo do `SKILL.md` (sem o cabeçalho entre `---`) e cole como instrução personalizada ou no início da conversa.
+
+## Como usar no dia a dia
+
+Peça a tarefa com o artefato real: o diff, o erro, a transcrição, a pergunta de pesquisa. A skill define o processo. O critério de pronto é verificação, não volume de texto.

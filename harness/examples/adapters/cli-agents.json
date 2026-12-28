@@ -1,0 +1,36 @@
+{
+  "name": "cli-agents",
+  "concurrency": 1,
+  "workspace": { "mode": "worktree" },
+  "tasks": [
+    {
+      "id": "claude-code",
+      "prompt": "Implement the task described in TASK.md and keep the diff small.",
+      "adapter": {
+        "type": "cli",
+        "cli": "claude"
+      },
+      "verify": [{ "type": "command", "command": "test -f TASK.md" }]
+    },
+    {
+      "id": "codex-cli",
+      "dependsOn": ["claude-code"],
+      "prompt": "Review the previous change and fix any failing tests.",
+      "adapter": {
+        "type": "cli",
+        "cli": "codex"
+      }
+    },
+    {
+      "id": "custom-cli",
+      "dependsOn": ["codex-cli"],
+      "prompt": "Run the project formatter.",
+      "adapter": {
+        "type": "cli",
+        "cli": "custom",
+        "command": "echo \"$HARNESS_PROMPT\" > AGENT_PROMPT.txt"
+      },
+      "verify": [{ "type": "files", "required": ["AGENT_PROMPT.txt"] }]
+    }
+  ]
+}

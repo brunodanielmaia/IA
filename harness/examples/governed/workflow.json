@@ -1,0 +1,64 @@
+{
+  "name": "governed-publish",
+  "version": 1,
+  "concurrency": 1,
+  "workspace": {
+    "mode": "worktree",
+    "baseRef": "HEAD"
+  },
+  "defaults": {
+    "timeoutMs": 15000,
+    "retries": 0
+  },
+  "governance": {
+    "default": "allow",
+    "rules": [
+      {
+        "id": "deny-secrets",
+        "action": "deny",
+        "paths": ["**/.env", "secrets/**"]
+      },
+      {
+        "id": "publish-needs-human",
+        "action": "require_approval",
+        "operations": ["publish"]
+      }
+    ]
+  },
+  "tasks": [
+    {
+      "id": "prepare-release",
+      "name": "Prepare a release note",
+      "adapter": {
+        "type": "mock",
+        "actions": [
+          {
+            "write": "RELEASE.md",
+            "content": "Release candidate ready for human approval.\n"
+          }
+        ]
+      },
+      "verify": [
+        { "type": "files", "required": ["RELEASE.md"] }
+      ]
+    },
+    {
+      "id": "publish",
+      "name": "Publish the release",
+      "dependsOn": ["prepare-release"],
+      "operations": ["publish"],
+      "adapter": {
+        "type": "mock",
+        "actions": [
+          {
+            "write": "PUBLISHED",
+            "content": "published\n"
+          }
+        ]
+      },
+      "verify": [
+        { "type": "files", "required": ["RELEASE.md", "PUBLISHED"] }
+      ]
+    }
+  ]
+}

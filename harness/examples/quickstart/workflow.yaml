@@ -1,0 +1,30 @@
+name: quickstart-yaml
+version: 1
+concurrency: 2
+workspace:
+  mode: worktree
+  baseRef: HEAD
+defaults:
+  timeoutMs: 15000
+  retries: 0
+adapter:
+  type: mock
+tasks:
+  - id: write-lib
+    adapter:
+      type: mock
+      actions:
+        - write: src/sum.js
+          content: "export function sum(a, b) { return a + b; }\n"
+    verify:
+      - type: files
+        required: [src/sum.js]
+  - id: write-docs
+    adapter:
+      type: mock
+      actions:
+        - write: docs/sum.md
+          content: "# sum\n"
+    verify:
+      - type: files
+        required: [docs/sum.md]

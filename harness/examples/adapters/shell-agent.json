@@ -1,0 +1,19 @@
+{
+  "name": "shell-agent",
+  "concurrency": 1,
+  "workspace": { "mode": "worktree" },
+  "tasks": [
+    {
+      "id": "implement",
+      "prompt": "Create src/hello.js that exports hello()",
+      "adapter": {
+        "type": "shell",
+        "command": "printf '%s\\n' 'export function hello() { return \"hello\"; }' > src/hello.js"
+      },
+      "verify": [
+        { "type": "files", "required": ["src/hello.js"] },
+        { "type": "command", "command": "node --check src/hello.js" }
+      ]
+    }
+  ]
+}

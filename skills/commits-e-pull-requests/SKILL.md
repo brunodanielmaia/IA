@@ -37,7 +37,7 @@ Usuários eram deslogados no meio do checkout porque o token só era
 renovado depois de expirar. Agora renovamos 60s antes.
 ```
 ```
-docs: adiciona prompt de pôster no estilo GTA VI
+docs: documenta o fluxo de verificação do harness
 ```
 
 ## Descrição de pull request
