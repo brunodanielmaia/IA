@@ -1,54 +1,50 @@
-# IA — Skills, prompts e truques de IA
+# IA
 
-Coleção aberta de **skills**, **prompts** e dicas para tirar mais proveito de assistentes de IA como Claude, ChatGPT e Gemini. Tudo em português, pronto para copiar e usar.
+Bruno Maia. 25 anos em engenharia de software, 10 em IA aplicada em produção.
 
-## O que tem aqui
+Gerar código e texto com IA ficou barato. O problema de engenharia em produção é outro: coordenar agentes que rodam por muito tempo, isolar cada mudança, verificar o resultado antes de aceitar e manter governança humana clara.
 
-### 🧩 [Skills](skills/)
+Este repositório tem dois pilares.
 
-Instruções reutilizáveis no formato `SKILL.md`, que agentes como o Claude Code carregam sozinhos quando a tarefa pede.
+## harness
 
-| Skill | Para que serve |
-|---|---|
-| [engenheiro-de-prompts](skills/engenheiro-de-prompts/SKILL.md) | Melhora e cria prompts claros e testáveis |
-| [prompt-para-imagem](skills/prompt-para-imagem/SKILL.md) | Prompts detalhados para geradores de imagem |
-| [revisor-de-codigo](skills/revisor-de-codigo/SKILL.md) | Code review focado em bugs reais e segurança |
-| [depuracao-sistematica](skills/depuracao-sistematica/SKILL.md) | Encontra a causa raiz de bugs com método |
-| [commits-e-pull-requests](skills/commits-e-pull-requests/SKILL.md) | Mensagens de commit e descrições de PR |
-| [ata-de-reuniao](skills/ata-de-reuniao/SKILL.md) | Transcrição de reunião vira ata com tarefas e prazos |
-| [pesquisa-com-fontes](skills/pesquisa-com-fontes/SKILL.md) | Pesquisa na web com checagem cruzada e citações |
-| [conteudo-para-redes-sociais](skills/conteudo-para-redes-sociais/SKILL.md) | Posts, carrosséis e roteiros de vídeo curto |
+Harness open source para orquestrar vários agentes em um fluxo de trabalho real.
 
-Veja [como instalar as skills](skills/README.md#como-instalar).
+O coordenador lê um manifesto com tarefas e dependências, agenda o que já pode rodar em paralelo, executa cada tarefa em um worktree Git isolado e só marca a tarefa como concluída depois dos gates de verificação. A versão 2 guarda o resultado em um branch entregável, sobrevive a queda do processo, retoma trabalho interrompido, resolve conflito de integração, controla orçamento, diagnostica a causa da falha, amarra a aprovação ao diff revisado e mantém uma trilha de auditoria com hash encadeado.
 
-### 💬 [Prompts](prompts/)
+O adaptador local determinístico permite rodar o demo e os testes sem chave de API. Adaptadores de linha de comando ligam o mesmo fluxo a agentes reais.
 
-Prompts prontos para colar no seu assistente de IA.
-
-| Prompt | O que faz |
-|---|---|
-| [poster-estilo-gta-vi-a-partir-de-foto](prompts/poster-estilo-gta-vi-a-partir-de-foto.md) | Transforma uma foto em pôster no estilo da arte de GTA VI, mantendo os rostos |
-
-## Como usar
-
-**Baixar tudo**
+Comece por [harness/README.md](harness/README.md). O mapa das camadas está em [harness/docs/etclovg-map.md](harness/docs/etclovg-map.md).
 
 ```bash
 git clone https://github.com/brunodanielmaia/IA.git
+cd IA/harness
+npm install
+npm test
+npm run demo
 ```
 
-Ou clique em **Code → Download ZIP** no topo desta página.
+## skills
 
-**Usar um prompt:** abra o arquivo, copie o texto e cole no seu assistente de IA (anexe a imagem, se o prompt pedir).
+Skills de engenharia e operação para fluxos de produção. Cada pasta tem um `SKILL.md` com o momento de uso, o método e o critério de entrega.
 
-**Usar uma skill:** copie a pasta da skill para `~/.claude/skills/` (Claude Code) ou cole o conteúdo do `SKILL.md` como instrução no assistente que você usa.
+| Skill | Uso |
+|---|---|
+| [revisor-de-codigo](skills/revisor-de-codigo/SKILL.md) | Revisão de diff com foco em bug, segurança e teste |
+| [depuracao-sistematica](skills/depuracao-sistematica/SKILL.md) | Causa raiz com reprodução, hipótese e verificação |
+| [commits-e-pull-requests](skills/commits-e-pull-requests/SKILL.md) | Commits e PRs legíveis, com escopo e evidência |
+| [pesquisa-com-fontes](skills/pesquisa-com-fontes/SKILL.md) | Pesquisa com fonte primária, checagem cruzada e citação |
+| [ata-de-reuniao](skills/ata-de-reuniao/SKILL.md) | Ata com decisão, responsável, prazo e pendência |
 
-## Contribua
+Instalação e uso estão em [skills/README.md](skills/README.md).
 
-Achou um erro ou tem uma ideia de prompt ou skill? Abra uma [issue](https://github.com/brunodanielmaia/IA/issues) ou envie um pull request.
+## Autor
 
-Se este repositório te ajudou, deixe uma ⭐.
+- Substack: https://brunodanielmaia.substack.com
+- LinkedIn: https://www.linkedin.com/in/brunodanielmaia
+- Instagram: https://www.instagram.com/brunomaia.ia
+- X: https://x.com/brunodanielmaia
 
 ## Licença
 
-[MIT](LICENSE): use, copie, modifique e compartilhe à vontade, mantendo o aviso de licença.
+[MIT](LICENSE). Use, copie, modifique e compartilhe, mantendo o aviso de licença.
